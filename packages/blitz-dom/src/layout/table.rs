@@ -743,13 +743,62 @@ fn collect_table_cells(
         | DisplayInside::FlowRoot
         | DisplayInside::Flex
         | DisplayInside::Grid
+        | DisplayInside::GridLanes
+        | DisplayInside::Table
+            if display.outside() != DisplayOutside::TableCaption =>
+        {
+            // [flint] A box that isn't table-internal (e.g. `td { display: block }`,
+            // common in mail) is wrapped in an anonymous cell, and in an anonymous
+            // row too unless its parent is a row (CSS 2.1 §17.2.1). Its anonymous
+            // cell is the box itself, which keeps its own sizes and margins (so
+            // `max-width` + `margin: auto` centers it in the column).
+            let parent_is_row = node
+                .parent
+                .and_then(|p| doc.nodes[p].display_style())
+                .is_some_and(|d| d.inside() == DisplayInside::TableRow);
+            if !parent_is_row {
+                *row += 1;
+                cursor.start_row();
+                rows.push(TableRow {
+                    node_id,
+                    group: None,
+                    height: None,
+                    is_constrained: false,
+                });
+            }
+            let node = &doc.nodes[node_id];
+            let mut style = table_taffy_style(&node.primary_styles().unwrap(), wm);
+            let col = cursor.next_free();
+            if is_fixed {
+                style.min_size.width = style_helpers::length(0.0);
+            }
+            if *row == 1 && (col as usize) >= columns.len() {
+                columns.resize(col as usize, style_helpers::auto());
+                columns.push(style_helpers::auto());
+            }
+            style.grid_column = taffy::Line {
+                start: style_helpers::auto(),
+                end: style_helpers::span(1),
+            };
+            style.grid_row = taffy::Line {
+                start: style_helpers::line(*row as i16),
+                end: style_helpers::span(1),
+            };
+            cells.push(TableCell {
+                node_id,
+                row: row.saturating_sub(1),
+                column: col,
+                style,
+            });
+            cursor.place(1, 1);
+        }
+        DisplayInside::Flow
+        | DisplayInside::FlowRoot
+        | DisplayInside::Flex
+        | DisplayInside::Grid
         | DisplayInside::GridLanes => {
             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
-            // Probably a table caption: ignore
-            // println!(
-            //     "Warning: ignoring non-table typed descendent of table ({:?})",
-            //     display.inside()
-            // );
+            // A table caption: not laid out yet
         }
         DisplayInside::TableColumnGroup | DisplayInside::TableColumn | DisplayInside::Table => {
             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
