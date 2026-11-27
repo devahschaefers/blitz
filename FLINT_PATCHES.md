@@ -80,3 +80,28 @@ consumer's tests and render corpus against the result.
     150px` 150x150. A specified axis is now clamped on its own and an auto axis follows it.
 18. **Percentage table heights** (`src/layout/table.rs`): kept, as a min-height, when the
     table's parent has a fixed height (where they resolve); dropped otherwise (see 3).
+
+## Upstream status
+
+Patches here that upstream PRs or issues cover (drop each patch once its fix lands):
+
+| Patch | Upstream |
+|---|---|
+| 1, 12 anonymous cells, `tr { display: block }`, orphan rows | DioxusLabs/blitz#781, #783, #786 (issue #1430) |
+| 2 table height is a minimum; table `max-height` | #1810 |
+| 3, 18 percentage table heights | fixed on main as of c3b584e |
+| 4 quirks-mode line height | issue #1812 |
+| 5 legacy colours | #1344 |
+| 6 image ratio from `width`/`height` attributes | #393, #1250 |
+| 7 `table[align=center]` | #1809 |
+| 8 cell height is a minimum, `max-width` ignored on cells | #1481 (issue #1431) |
+| 9 a hidden box doesn't split a line | #1808 |
+| 10 collapsed borders | #1702, #1112, #793 (issue #504) |
+| 11 over-full percentage columns (fixed layout) | #1811 |
+| 13, 14 auto table layout column widths | #1345, #1482, #1486, #1700 (issues #1435, #1484) |
+| 15 compressible replaced boxes | fixed on main (taffy#1401, #1451) |
+| 16 `img[align]` floats | #1707 |
+| 17 replaced min/max with a specified size | #1111, #1480 |
+
+Open upstream issues without a patch here: columns that only colspan cells cover
+(#1813), the `background` attribute (#1814).
