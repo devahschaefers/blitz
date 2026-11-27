@@ -34,6 +34,9 @@ bitflags! {
         const IS_BUTTON = 1 << 3;
         /// Whether the node is a button-type input whose label always uses block layout
         const IS_BUTTON_INPUT = 1 << 4;
+        /// [flint] Whether the node is a table cell, whose `height` is a
+        /// minimum (CSS 2.1 §17.5.3): taller content grows the cell and its row
+        const IS_TABLE_CELL = 1 << 5;
     }
 }
 
@@ -250,24 +253,43 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
     #[inline]
     fn size(&self) -> taffy::Size<taffy::Dimension> {
         let position_styles = self.style.get_position();
+        let mut height = convert::dimension(&position_styles.height);
+        if self.flags.contains(StyleFlags::IS_TABLE_CELL)
+            && matches!(height.into_raw().tag(), taffy::CompactLength::LENGTH_TAG | taffy::CompactLength::PERCENT_TAG)
+        {
+            height = taffy::Dimension::auto();
+        }
         self.size(taffy::Size {
             width: convert::dimension(&position_styles.width),
-            height: convert::dimension(&position_styles.height),
+            height,
         })
     }
 
     #[inline]
     fn min_size(&self) -> taffy::Size<taffy::LengthPercentageAuto> {
         let position_styles = self.style.get_position();
+        let mut min_height = convert::min_size(&position_styles.min_height);
+        if self.flags.contains(StyleFlags::IS_TABLE_CELL) && min_height.is_auto() {
+            // A cell's height becomes its min-height; a percentage one doesn't
+            // resolve against an auto-height table and is dropped
+            let height = convert::dimension(&position_styles.height).into_raw();
+            if height.tag() == taffy::CompactLength::LENGTH_TAG {
+                min_height = taffy::LengthPercentageAuto::length(height.value());
+            }
+        }
         self.size(taffy::Size {
             width: convert::min_size(&position_styles.min_width),
-            height: convert::min_size(&position_styles.min_height),
+            height: min_height,
         })
     }
 
     #[inline]
     fn max_size(&self) -> taffy::Size<taffy::LengthPercentageAuto> {
         let position_styles = self.style.get_position();
+        // [flint] min/max sizes don't apply to table cells (CSS 2.1 §17.5.2)
+        if self.flags.contains(StyleFlags::IS_TABLE_CELL) {
+            return taffy::Size { width: taffy::LengthPercentageAuto::auto(), height: taffy::LengthPercentageAuto::auto() };
+        }
         self.size(taffy::Size {
             width: convert::max_size(&position_styles.max_width),
             height: convert::max_size(&position_styles.max_height),
